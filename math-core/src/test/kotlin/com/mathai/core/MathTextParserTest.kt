@@ -19,6 +19,12 @@ class MathTextParserTest {
         assertTrue(answer.contains("x = 5"), answer)
     }
 
+    @Test fun quadraticEquationSupportsNonzeroRightSide() {
+        val answer = EquationSolver.solve("x^2-5x+6=2")
+        assertTrue(answer.contains("x₁ = 4"), answer)
+        assertTrue(answer.contains("x₂ = 1"), answer)
+    }
+
     @Test fun quadraticEquationShowsDiscriminant() {
         val answer = EquationSolver.solve("x^2-5x+6=0")
         assertTrue(answer.contains("D ="), answer)
