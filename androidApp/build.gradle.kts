@@ -18,6 +18,7 @@ kotlin {
 }
 dependencies {
     implementation(project(":math-core"))
+    implementation("com.google.mlkit:digital-ink-recognition:19.0.0")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.ui:ui")
