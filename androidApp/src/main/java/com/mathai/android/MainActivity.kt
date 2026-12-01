@@ -118,6 +118,7 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
         handStatus = "Распознаю..."
         val inkBuilder = MlInk.builder()
         val allStrokes = strokes.toList() + listOf(current).filter { it.isNotEmpty() }
+        val recognitionStartTime = System.currentTimeMillis()
         allStrokes.forEachIndexed { strokeIndex, points ->
             if (points.isNotEmpty()) {
                 val strokeBuilder = MlInk.Stroke.builder()
@@ -126,7 +127,7 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
                         MlInk.Point.create(
                             point.x,
                             point.y,
-                            strokeIndex * 100000L + pointIndex * 10L
+                            recognitionStartTime + strokeIndex * 100000L + pointIndex * 10L
                         )
                     )
                 }
