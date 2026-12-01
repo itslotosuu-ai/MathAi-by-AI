@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import com.mathai.core.ExpressionEngine
 import com.mathai.core.FormulaLibrary
@@ -32,6 +33,8 @@ import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModel
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModelIdentifier
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizer
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOptions
+import com.google.mlkit.vision.digitalink.recognition.RecognitionContext
+import com.google.mlkit.vision.digitalink.recognition.WritingArea
 
 private val Ink = Color(0xFF75E6A5)
 private val Bg = Color(0xFF101411)
@@ -66,6 +69,9 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
     val strokes = remember { mutableStateListOf<List<Offset>>() }
     var current by remember { mutableStateOf(listOf<Offset>()) }
     var typed by remember { mutableStateOf("") }
+    var recognitionAlternatives by remember { mutableStateOf(listOf<String>()) }
+    var canvasWidth by remember { mutableFloatStateOf(1f) }
+    var canvasHeight by remember { mutableFloatStateOf(1f) }
     var result by remember { mutableStateOf("Нарисуй пример, затем нажми «Распознать запись».") }
     var handStatus by remember { mutableStateOf("Hand AI не загружен.") }
     var recognizer by remember { mutableStateOf<DigitalInkRecognizer?>(null) }
@@ -134,14 +140,19 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
                 inkBuilder.addStroke(strokeBuilder.build())
             }
         }
-        activeRecognizer.recognize(inkBuilder.build())
+        val context = RecognitionContext.builder()
+            .setWritingArea(WritingArea(canvasWidth.coerceAtLeast(1f), canvasHeight.coerceAtLeast(1f)))
+            .build()
+        activeRecognizer.recognize(inkBuilder.build(), context)
             .addOnSuccessListener { recognition ->
-                val candidate = recognition.candidates.firstOrNull()?.text.orEmpty()
+                val candidates = recognition.candidates.map { it.text }.filter { it.isNotBlank() }.distinct().take(5)
+                recognitionAlternatives = candidates
+                val candidate = candidates.firstOrNull().orEmpty()
                 if (candidate.isBlank()) {
                     handStatus = "Не удалось распознать запись. Попробуй написать крупнее."
                 } else {
                     typed = candidate
-                    handStatus = "Распознано. Проверь текст и нажми «Решить»."
+                    handStatus = if (candidates.size > 1) "Есть варианты ниже — выбери правильный и нажми «Решить»." else "Распознано. Проверь текст и нажми «Решить»."
                 }
             }
             .addOnFailureListener { error ->
@@ -162,6 +173,7 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
                 .clip(RoundedCornerShape(18.dp))
                 .background(Panel)
                 .clipToBounds()
+                .onSizeChanged { canvasWidth = it.width.toFloat(); canvasHeight = it.height.toFloat() }
                 .pointerInput(Unit) {
                     fun keepInside(point: Offset) = Offset(
                         x = point.x.coerceIn(0f, size.width.toFloat()),
@@ -193,6 +205,14 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
             Button(onClick = { prepareHandAi() }) { Text("Подготовить Hand AI") }
             Button(onClick = { recognizeHandwriting() }) { Text("Распознать запись") }
         }
+        if (recognitionAlternatives.size > 1) {
+            Text("Другие варианты:", color = Ink)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                recognitionAlternatives.drop(1).forEach { option ->
+                    TextButton(onClick = { typed = option }) { Text(option, color = Color.White) }
+                }
+            }
+        }
         OutlinedTextField(
             value = typed,
             onValueChange = { typed = it },
@@ -205,6 +225,7 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
                 strokes.clear()
                 current = emptyList()
                 typed = ""
+                recognitionAlternatives = emptyList()
                 result = "Поле очищено."
                 handStatus = "Можно писать новый пример."
             }) { Text("Очистить") }
