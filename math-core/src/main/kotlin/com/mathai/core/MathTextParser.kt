@@ -40,7 +40,8 @@ object MathTextParser {
 
     fun normalize(source: String): String {
         var s = source.lowercase()
-            .replace('ё', 'е')
+            .replace('ё', 'е').replace('х', 'x').replace('Х', 'x')
+            .replace('²', '²').replace('³', '³')
             .replace('−', '-').replace('–', '-').replace('—', '-')
             .replace('×', '*').replace('·', '*').replace('÷', '/')
             .replace(Regex("[!?;:]+$"), "")
@@ -59,6 +60,9 @@ object MathTextParser {
         for ((word, value) in numberWords.entries.sortedByDescending { it.key.length }) {
             s = s.replace(Regex("(?<![\\p{L}])" + Regex.escape(word) + "(?![\\p{L}])"), value)
         }
+
+        s = s.replace(Regex("([0-9]+|x)²"), "$1^2")
+            .replace(Regex("([0-9]+|x)³"), "$1^3")
 
         // Common spoken names for the variable must be normalized before powers.
         s = s.replace(Regex("\\b(икс|икса|иксу|иксом)\\b"), "x")
