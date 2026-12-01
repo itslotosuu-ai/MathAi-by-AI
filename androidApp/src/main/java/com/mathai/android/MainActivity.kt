@@ -24,6 +24,14 @@ import com.mathai.core.ExpressionEngine
 import com.mathai.core.FormulaLibrary
 import com.mathai.core.EquationSolver
 import com.mathai.core.MathTextParser
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.vision.digitalink.Ink
+import com.google.mlkit.vision.digitalink.DigitalInkRecognition
+import com.google.mlkit.vision.digitalink.DigitalInkRecognitionModel
+import com.google.mlkit.vision.digitalink.DigitalInkRecognitionModelIdentifier
+import com.google.mlkit.vision.digitalink.DigitalInkRecognizer
+import com.google.mlkit.vision.digitalink.DigitalInkRecognizerOptions
 
 private val Ink = Color(0xFF75E6A5)
 private val Bg = Color(0xFF101411)
@@ -58,7 +66,92 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
     val strokes = remember { mutableStateListOf<List<Offset>>() }
     var current by remember { mutableStateOf(listOf<Offset>()) }
     var typed by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf("Нарисуй пример или введи уравнение. Распознавание рукописи ещё подключается.") }
+    var result by remember { mutableStateOf("Нарисуй пример, затем нажми «Распознать запись».") }
+    var handStatus by remember { mutableStateOf("Hand AI не загружен.") }
+    var recognizer by remember { mutableStateOf<DigitalInkRecognizer?>(null) }
+    val model = remember {
+        val identifier = requireNotNull(DigitalInkRecognitionModelIdentifier.fromLanguageTag("ru")) {
+            "Русская модель рукописного ввода недоступна."
+        }
+        DigitalInkRecognitionModel.builder(identifier).build()
+    }
+
+    fun prepareHandAi() {
+        handStatus = "Проверяю русскую модель Hand AI..."
+        val manager = RemoteModelManager.getInstance()
+        manager.isModelDownloaded(model)
+            .addOnSuccessListener { downloaded ->
+                if (downloaded) {
+                    recognizer = DigitalInkRecognition.getClient(
+                        DigitalInkRecognizerOptions.builder(model).build()
+                    )
+                    handStatus = "Hand AI готов. Можно писать без интернета."
+                } else {
+                    handStatus = "Загружаю русскую модель (~20 МБ)..."
+                    manager.download(model, DownloadConditions.Builder().build())
+                        .addOnSuccessListener {
+                            recognizer = DigitalInkRecognition.getClient(
+                                DigitalInkRecognizerOptions.builder(model).build()
+                            )
+                            handStatus = "Hand AI готов. Теперь распознавание работает офлайн."
+                        }
+                        .addOnFailureListener { error ->
+                            handStatus = "Не удалось загрузить модель: ${error.localizedMessage ?: "ошибка"}"
+                        }
+                }
+            }
+            .addOnFailureListener { error ->
+                handStatus = "Ошибка проверки модели: ${error.localizedMessage ?: "ошибка"}"
+            }
+    }
+
+    fun recognizeHandwriting() {
+        val activeRecognizer = recognizer
+        if (activeRecognizer == null) {
+            handStatus = "Сначала нажми «Подготовить Hand AI» и загрузи модель."
+            return
+        }
+        if (strokes.isEmpty() && current.isEmpty()) {
+            handStatus = "Сначала что-нибудь напиши в поле."
+            return
+        }
+        handStatus = "Распознаю..."
+        val inkBuilder = Ink.builder()
+        val allStrokes = strokes.toList() + listOf(current).filter { it.isNotEmpty() }
+        allStrokes.forEachIndexed { strokeIndex, points ->
+            if (points.isNotEmpty()) {
+                val strokeBuilder = Ink.Stroke.builder()
+                points.forEachIndexed { pointIndex, point ->
+                    strokeBuilder.addPoint(
+                        Ink.Point.create(
+                            point.x,
+                            point.y,
+                            strokeIndex * 100000L + pointIndex * 10L
+                        )
+                    )
+                }
+                inkBuilder.addStroke(strokeBuilder.build())
+            }
+        }
+        activeRecognizer.recognize(inkBuilder.build())
+            .addOnSuccessListener { recognition ->
+                val candidate = recognition.candidates.firstOrNull()?.text.orEmpty()
+                if (candidate.isBlank()) {
+                    handStatus = "Не удалось распознать запись. Попробуй написать крупнее."
+                } else {
+                    typed = candidate
+                    handStatus = "Распознано. Проверь текст и нажми «Решить»."
+                }
+            }
+            .addOnFailureListener { error ->
+                handStatus = "Ошибка распознавания: ${error.localizedMessage ?: "попробуй ещё раз"}"
+            }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { recognizer?.close() }
+    }
+
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Поле для записи", color = Ink)
         Canvas(
@@ -85,12 +178,35 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
                 }
         ) {
             (strokes.toList() + listOf(current)).forEach { points ->
-                if (points.size > 1) { val path = Path().apply { moveTo(points.first().x, points.first().y); points.drop(1).forEach { lineTo(it.x, it.y) } }; drawPath(path, Ink, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 7f)) }
+                if (points.size > 1) {
+                    val path = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        points.drop(1).forEach { lineTo(it.x, it.y) }
+                    }
+                    drawPath(path, Ink, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 7f))
+                }
             }
         }
-        OutlinedTextField(value = typed, onValueChange = { typed = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Пока можно ввести выражение вручную") }, singleLine = true)
+        Text(handStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { strokes.clear(); current = emptyList(); typed = ""; result = "Поле очищено." }) { Text("Очистить") }
+            Button(onClick = { prepareHandAi() }) { Text("Подготовить Hand AI") }
+            Button(onClick = { recognizeHandwriting() }) { Text("Распознать запись") }
+        }
+        OutlinedTextField(
+            value = typed,
+            onValueChange = { typed = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Распознанный текст (можно исправить)") },
+            singleLine = true
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                strokes.clear()
+                current = emptyList()
+                typed = ""
+                result = "Поле очищено."
+                handStatus = "Можно писать новый пример."
+            }) { Text("Очистить") }
             Button(onClick = {
                 result = runCatching {
                     val parsed = MathTextParser.normalize(typed)
