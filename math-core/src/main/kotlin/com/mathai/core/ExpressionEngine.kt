@@ -2,6 +2,7 @@ package com.mathai.core
 
 import kotlin.math.pow
 import kotlin.math.sqrt
+import kotlin.math.ln
 
 /** Small offline expression evaluator. Supported: + - * / ^, parentheses, sqrt(...), decimals. */
 object ExpressionEngine {
@@ -44,11 +45,21 @@ object ExpressionEngine {
             }
             if (input.startsWith("sqrt", position)) {
                 position += 4
-                require(take('(')) { "Expected '(' after sqrt" }
+                require(take('(')) { "После sqrt нужна скобка (" }
                 val value = expression()
-                require(take(')')) { "Expected ')'" }
-                require(value >= 0) { "Square root of a negative number" }
+                require(take(')')) { "Не закрыта скобка" }
+                require(value >= 0) { "Квадратный корень из отрицательного числа" }
                 return sqrt(value)
+            }
+            if (input.startsWith("log", position)) {
+                position += 3
+                require(take('(')) { "После log нужна скобка (" }
+                val base = expression()
+                require(take(';')) { "В логарифме укажи основание и аргумент через разделитель" }
+                val argument = expression()
+                require(take(')')) { "Не закрыта скобка логарифма" }
+                require(base > 0 && base != 1.0 && argument > 0) { "Некорректные значения логарифма" }
+                return ln(argument) / ln(base)
             }
             return if (take('(')) expression().also { require(take(')')) { "Expected ')'" } } else number()
         }
