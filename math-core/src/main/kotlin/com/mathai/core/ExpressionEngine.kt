@@ -79,7 +79,8 @@ object ExpressionEngine {
 
         private fun power(): Double {
             val base = primary()
-            return if (take('^')) base.pow(unary()) else base
+            val powered = if (take('^')) base.pow(unary()) else base
+            return if (take('%')) powered / 100.0 else powered
         }
 
         private fun primary(): Double {
