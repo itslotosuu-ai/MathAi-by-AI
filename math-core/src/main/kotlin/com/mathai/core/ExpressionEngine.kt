@@ -6,7 +6,9 @@ import kotlin.math.sqrt
 /** Small offline expression evaluator. Supported: + - * / ^, parentheses, sqrt(...), decimals. */
 object ExpressionEngine {
     fun evaluate(source: String): Double {
-        val parser = Parser(source.replace("×", "*").replace("÷", "/").replace(',', '.'))
+        val normalized = source.replace("×", "*").replace("÷", "/").replace(',', '.')
+            .replace(Regex("(?i)корень\\s+из\\s*"), "√")
+        val parser = Parser(normalized)
         val result = parser.expression()
         parser.skipSpaces()
         require(parser.atEnd()) { "Unexpected input at position ${parser.position + 1}" }
@@ -35,6 +37,11 @@ object ExpressionEngine {
             if (take('+')) return unary()
             if (take('-')) return -unary()
             skipSpaces()
+            if (take('√')) {
+                val value = unary()
+                require(value >= 0) { "Квадратный корень из отрицательного числа" }
+                return sqrt(value)
+            }
             if (input.startsWith("sqrt", position)) {
                 position += 4
                 require(take('(')) { "Expected '(' after sqrt" }
