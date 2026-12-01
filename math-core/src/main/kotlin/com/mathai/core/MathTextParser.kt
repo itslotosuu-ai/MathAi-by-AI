@@ -17,12 +17,12 @@ object MathTextParser {
     fun normalize(source: String): String {
         var s = source.lowercase().replace('ё', 'е').replace('−', '-')
             .replace('–', '-').replace('×', '*').replace('·', '*')
-            .replace('÷', '/').replace(',', '.').trim()
+            .replace('÷', '/').trim()
 
         s = s.replace(Regex("^(пожалуйста\\s+)?(реши|решить|вычисли|вычислить|посчитай|найди|найти)\\s+"), "")
         s = s.replace(Regex("^значение\\s+(выражения\\s+)?"), "")
 
-        s = s.replace(Regex("логарифм\\s+по\\s+основанию\\s+([0-9.]+)\\s+от\\s+([0-9.]+)"), "log($1,$2)")
+        s = s.replace(Regex("логарифм\\s+по\\s+основанию\\s+([0-9.]+)\\s+от\\s+([0-9.]+)"), "log($1;$2)")
         s = s.replace(Regex("логарифм\\s+([0-9.]+)\\s+от\\s+([0-9.]+)"), "log($1,$2)")
         s = s.replace(Regex("корень\\s+квадратный\\s+из\\s*([0-9.]+)"), "sqrt($1)")
         s = s.replace(Regex("корень\\s+из\\s*([0-9.]+)"), "sqrt($1)")
@@ -45,6 +45,6 @@ object MathTextParser {
         }
         s = s.replace(Regex("\\bикс\\b"), "x")
         s = s.replace(Regex("(\\d)(x)\\b"), "$1*$2")
-        return s.replace(Regex("\\s+"), "")
+        return s.replace(',', '.').replace(Regex("\\s+"), "")
     }
 }
