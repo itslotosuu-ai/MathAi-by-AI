@@ -1,53 +1,89 @@
 package com.mathai.core
 
 /**
- * Converts common Russian mathematical wording into compact solver syntax.
- * This deterministic offline parser is not general-purpose language recognition.
+ * Offline Russian math phrase normalizer.
+ *
+ * This is a rule-based parser, not a general language model. It accepts common
+ * spoken/written formulations and converts them into the syntax understood by
+ * EquationSolver and ExpressionEngine.
  */
 object MathTextParser {
     private val numberWords = linkedMapOf(
-        "ноль" to "0", "один" to "1", "одна" to "1", "одно" to "1",
-        "два" to "2", "две" to "2", "три" to "3", "четыре" to "4",
-        "пять" to "5", "шесть" to "6", "семь" to "7", "восемь" to "8",
-        "девять" to "9", "десять" to "10", "одиннадцать" to "11",
-        "двенадцать" to "12", "двадцать" to "20", "тридцать" to "30",
-        "сто" to "100"
+        "двадцать один" to "21", "двадцать одна" to "21", "двадцать два" to "22",
+        "двадцать три" to "23", "двадцать четыре" to "24", "двадцать пять" to "25",
+        "двадцать шесть" to "26", "двадцать семь" to "27", "двадцать восемь" to "28",
+        "двадцать девять" to "29", "тридцать один" to "31", "тридцать два" to "32",
+        "тридцать три" to "33", "тридцать четыре" to "34", "тридцать пять" to "35",
+        "тридцать шесть" to "36", "тридцать семь" to "37", "тридцать восемь" to "38",
+        "тридцать девять" to "39", "сорок" to "40", "пятьдесят" to "50",
+        "шестьдесят" to "60", "семьдесят" to "70", "восемьдесят" to "80",
+        "девяносто" to "90", "двадцать" to "20", "тридцать" to "30",
+        "одиннадцать" to "11", "двенадцать" to "12", "тринадцать" to "13",
+        "четырнадцать" to "14", "пятнадцать" to "15", "шестнадцать" to "16",
+        "семнадцать" to "17", "восемнадцать" to "18", "девятнадцать" to "19",
+        "десять" to "10", "девять" to "9", "восемь" to "8", "семь" to "7",
+        "шесть" to "6", "пять" to "5", "четыре" to "4", "три" to "3",
+        "две" to "2", "два" to "2", "двух" to "2", "двум" to "2",
+        "одна" to "1", "одно" to "1", "один" to "1", "одного" to "1",
+        "одной" to "1", "ноль" to "0", "нуля" to "0", "сто" to "100"
+    )
+
+    private val phraseRules = listOf(
+        Regex("\\b(открой|открыть|открываем|открывающая)\\s+скобк[уаеи]\\b") to "(",
+        Regex("\\b(закрой|закрыть|закрываем|закрывающая)\\s+скобк[уаеи]\\b") to ")",
+        Regex("\\b(умножить на|умножить|умноженное на|умноженный на|умножить)\\b") to "*",
+        Regex("\\b(разделить на|разделить|делить на|деленное на|делённое на)\\b") to "/",
+        Regex("\\b(плюс|прибавить|сложить|увеличить на)\\b") to "+",
+        Regex("\\b(минус|вычесть|отнять|вычесть из|убавить на)\\b") to "-",
+        Regex("\\b(равно|равен|равна|равны|равняется|получается)\\b") to "="
     )
 
     fun normalize(source: String): String {
-        var s = source.lowercase().replace('ё', 'е').replace('−', '-')
-            .replace('–', '-').replace('×', '*').replace('·', '*')
-            .replace('÷', '/').trim()
+        var s = source.lowercase()
+            .replace('ё', 'е')
+            .replace('−', '-').replace('–', '-').replace('—', '-')
+            .replace('×', '*').replace('·', '*').replace('÷', '/')
+            .replace(Regex("[!?;:]+$"), "")
+            .trim()
 
-        s = s.replace(Regex("^(пожалуйста\\s+)?(реши|решить|вычисли|вычислить|посчитай|найди|найти)\\s+"), "")
-        s = s.replace(Regex("^значение\\s+(выражения\\s+)?"), "")
-        s = s.replace(Regex("^(математическое\\s+)?уравнение\\s+"), "")
-        for ((word, value) in numberWords.entries.sortedByDescending { it.key.length }) {
-            s = s.replace(Regex("\\b" + Regex.escape(word) + "\\b"), value)
-        }
-
-        s = s.replace(Regex("логарифм\\s+по\\s+основанию\\s+([0-9.]+)\\s+от\\s+([0-9.]+)"), "log($1;$2)")
-        s = s.replace(Regex("логарифм\\s+([0-9.]+)\\s+от\\s+([0-9.]+)"), "log($1;$2)")
-        s = s.replace(Regex("корень\\s+квадратный\\s+из\\s*([0-9.]+)"), "sqrt($1)")
-        s = s.replace(Regex("корень\\s+из\\s*([0-9.]+)"), "sqrt($1)")
-        s = s.replace(Regex("([0-9.]+)\\s+в\\s+квадрате"), "$1^2")
-        s = s.replace(Regex("([0-9.]+)\\s+в\\s+кубе"), "$1^3")
-        s = s.replace(Regex("([0-9.]+)\\s+в\\s+степени\\s+([0-9.]+)"), "$1^$2")
-
-        val phrases = listOf(
-            "умножить на" to "*", "умноженное на" to "*", "умножить" to "*",
-            "разделить на" to "/", "деленное на" to "/", "делить на" to "/",
-            "плюс" to "+", "прибавить" to "+", "минус" to "-", "вычесть" to "-",
-            "равно" to "=", "равен" to "=", "равна" to "=", "равняется" to "=", "открыть скобку" to "(", "закрыть скобку" to ")",
-            "открывающая скобка" to "(", "закрывающая скобка" to ")"
+        // Remove natural-language task introductions and filler.
+        s = s.replace(
+            Regex("^(пожалуйста\\s+)?(реши|решить|вычисли|вычислить|посчитай|посчитать|найди|найти|рассчитай|определи)\\s+"),
+            ""
         )
-        for ((word, symbol) in phrases) {
-            s = s.replace(Regex("\\b" + Regex.escape(word) + "\\b"), symbol)
-        }
+        s = s.replace(Regex("^(значение\\s+(выражения\\s+)?)"), "")
+        s = s.replace(Regex("^(математическое\\s+)?уравнение\\s+"), "")
+        s = s.replace(Regex("\\b(сколько будет|чему равно|чему равен|чему равна)\\b"), "")
+
+        // Named operations with arguments.
+        s = s.replace(
+            Regex("логарифм\\s+(по\\s+основанию\\s+)?([0-9]+(?:[.,][0-9]+)?)\\s+(от|числа)\\s+([0-9]+(?:[.,][0-9]+)?)"),
+            "log($2;$4)"
+        )
+        s = s.replace(
+            Regex("(квадратный\\s+)?корень\\s+(из|от)\\s*([0-9]+(?:[.,][0-9]+)?|\\([^()]*\\))"),
+            "sqrt($3)"
+        )
+
+        // Replace compound numbers before their individual words.
         for ((word, value) in numberWords.entries.sortedByDescending { it.key.length }) {
-            s = s.replace(Regex("\\b" + Regex.escape(word) + "\\b"), value)
+            s = s.replace(Regex("(?<![\\p{L}])" + Regex.escape(word) + "(?![\\p{L}])"), value)
         }
-        s = s.replace(Regex("\\bикс\\b"), "x")
-        return s.replace(',', '.').replace(Regex("\\s+"), "")
+
+        // Powers: "икс в квадрате", "пять в третьей степени".
+        s = s.replace(Regex("([0-9]+(?:[.,][0-9]+)?|x|\\([^()]*\\))\\s+в\\s+(квадрате|второй\\s+степени)"), "$1^2")
+        s = s.replace(Regex("([0-9]+(?:[.,][0-9]+)?|x|\\([^()]*\\))\\s+в\\s+(кубе|третьей\\s+степени)"), "$1^3")
+        s = s.replace(Regex("([0-9]+(?:[.,][0-9]+)?|x|\\([^()]*\\))\\s+в\\s+степени\\s+([0-9]+)"), "$1^$2")
+
+        // Common spoken names for the variable.
+        s = s.replace(Regex("\\b(икс|икса|иксу|иксом)\\b"), "x")
+
+        for ((pattern, replacement) in phraseRules) s = s.replace(pattern, replacement)
+
+        // A few natural formulations of multiplication by a variable.
+        s = s.replace(Regex("([0-9])\\s+(x)\\b"), "$1$2")
+        s = s.replace(Regex("\\s+"), "")
+        s = s.replace(',', '.')
+        return s
     }
 }
