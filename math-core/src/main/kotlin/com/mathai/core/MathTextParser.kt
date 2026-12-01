@@ -57,26 +57,26 @@ object MathTextParser {
 
         // Convert number words before matching operations that take arguments.
         for ((word, value) in numberWords.entries.sortedByDescending { it.key.length }) {
-            s = s.replace(Regex("(?<![\\\\p{L}])" + Regex.escape(word) + "(?![\\\\p{L}])"), value)
+            s = s.replace(Regex("(?<![\\p{L}])" + Regex.escape(word) + "(?![\\p{L}])"), value)
         }
 
         // Common spoken names for the variable must be normalized before powers.
-        s = s.replace(Regex("\\\\b(икс|икса|иксу|иксом)\\\\b"), "x")
+        s = s.replace(Regex("\\b(икс|икса|иксу|иксом)\\b"), "x")
 
         // Named operations with numeric or parenthesized arguments.
         s = s.replace(
-            Regex("логарифм\\\\s+(по\\\\s+основанию\\\\s+)?([0-9]+(?:[.,][0-9]+)?)\\\\s+(от|числа)\\\\s+([0-9]+(?:[.,][0-9]+)?)"),
+            Regex("логарифм\\s+(по\\s+основанию\\s+)?([0-9]+(?:[.,][0-9]+)?)\\s+(от|числа)\\s+([0-9]+(?:[.,][0-9]+)?)"),
             "log($2;$4)"
         )
         s = s.replace(
-            Regex("(квадратный\\\\s+)?корень\\\\s+(из|от)\\\\s*([0-9]+(?:[.,][0-9]+)?|\\\\([^()]*\\\\))"),
+            Regex("(квадратный\\s+)?корень\\s+(из|от)\\s*([0-9]+(?:[.,][0-9]+)?|\\([^()]*\\))"),
             "sqrt($3)"
         )
 
         // Powers: "икс в квадрате", "пять в третьей степени".
-        s = s.replace(Regex("([0-9]+(?:[.,][0-9]+)?|x|\\\\([^()]*\\\\))\\\\s+в\\\\s+(квадрате|второй\\\\s+степени)"), "$1^2")
-        s = s.replace(Regex("([0-9]+(?:[.,][0-9]+)?|x|\\\\([^()]*\\\\))\\\\s+в\\\\s+(кубе|третьей\\\\s+степени)"), "$1^3")
-        s = s.replace(Regex("([0-9]+(?:[.,][0-9]+)?|x|\\\\([^()]*\\\\))\\\\s+в\\\\s+степени\\\\s+([0-9]+)"), "$1^$2")
+        s = s.replace(Regex("([0-9]+(?:[.,][0-9]+)?|x|\\([^()]*\\))\\s+в\\s+(квадрате|второй\\s+степени)"), "$1^2")
+        s = s.replace(Regex("([0-9]+(?:[.,][0-9]+)?|x|\\([^()]*\\))\\s+в\\s+(кубе|третьей\\s+степени)"), "$1^3")
+        s = s.replace(Regex("([0-9]+(?:[.,][0-9]+)?|x|\\([^()]*\\))\\s+в\\s+степени\\s+([0-9]+)"), "$1^$2")
 
         for ((pattern, replacement) in phraseRules) s = s.replace(pattern, replacement)
 
