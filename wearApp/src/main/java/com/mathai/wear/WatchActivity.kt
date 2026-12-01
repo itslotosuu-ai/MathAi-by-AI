@@ -59,7 +59,7 @@ private fun WatchHome() {
 private fun WatchInkPad() {
     var lines by remember { mutableStateOf(listOf<List<Offset>>()) }
     var active by remember { mutableStateOf(listOf<Offset>()) }
-    Canvas(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF1A241E), CircleShape).pointerInput(Unit) {
+    Canvas(Modifier.fillMaxWidth().height(170.dp).background(Color(0xFF1A241E), CircleShape).pointerInput(Unit) {
         detectDragGestures(onDragStart = { active = listOf(it) }, onDrag = { change, _ -> active = active + change.position }, onDragEnd = { lines = lines + listOf(active); active = emptyList() })
     }) {
         (lines + listOf(active)).forEach { points ->
