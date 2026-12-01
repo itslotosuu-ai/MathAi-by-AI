@@ -74,46 +74,57 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
     var canvasHeight by remember { mutableFloatStateOf(1f) }
     var result by remember { mutableStateOf("Нарисуй пример, затем нажми «Распознать запись».") }
     var handStatus by remember { mutableStateOf("Hand AI не загружен.") }
-    var recognizer by remember { mutableStateOf<DigitalInkRecognizer?>(null) }
-    val model = remember {
-        val identifier = requireNotNull(DigitalInkRecognitionModelIdentifier.fromLanguageTag("ru")) {
-            "Русская модель рукописного ввода недоступна."
+    var recognizers by remember { mutableStateOf<List<DigitalInkRecognizer>>(emptyList()) }
+    val models = remember {
+        listOf("ru", "en").map { languageTag ->
+            val identifier = requireNotNull(DigitalInkRecognitionModelIdentifier.fromLanguageTag(languageTag)) {
+                "Модель рукописного ввода $languageTag недоступна."
+            }
+            DigitalInkRecognitionModel.builder(identifier).build()
         }
-        DigitalInkRecognitionModel.builder(identifier).build()
     }
 
     fun prepareHandAi() {
-        handStatus = "Проверяю русскую модель Hand AI..."
+        handStatus = "Проверяю русскую и международную модели Hand AI..."
         val manager = RemoteModelManager.getInstance()
-        manager.isModelDownloaded(model)
-            .addOnSuccessListener { downloaded ->
-                if (downloaded) {
-                    recognizer = DigitalInkRecognition.getClient(
-                        DigitalInkRecognizerOptions.builder(model).build()
-                    )
-                    handStatus = "Hand AI готов. Можно писать без интернета."
-                } else {
-                    handStatus = "Загружаю русскую модель (~20 МБ)..."
-                    manager.download(model, DownloadConditions.Builder().build())
-                        .addOnSuccessListener {
-                            recognizer = DigitalInkRecognition.getClient(
-                                DigitalInkRecognizerOptions.builder(model).build()
-                            )
-                            handStatus = "Hand AI готов. Теперь распознавание работает офлайн."
-                        }
-                        .addOnFailureListener { error ->
-                            handStatus = "Не удалось загрузить модель: ${error.localizedMessage ?: "ошибка"}"
-                        }
+        val ready = mutableListOf<DigitalInkRecognizer>()
+
+        fun loadModel(index: Int) {
+            if (index >= models.size) {
+                recognizers = ready.toList()
+                handStatus = when (ready.size) {
+                    2 -> "Hand AI готов: русская и международная модели загружены. Дальше работает офлайн."
+                    1 -> "Hand AI готов: загружена одна модель. Распознавание работает офлайн."
+                    else -> "Не удалось загрузить модели Hand AI. Проверь интернет и попробуй снова."
                 }
+                return
             }
-            .addOnFailureListener { error ->
-                handStatus = "Ошибка проверки модели: ${error.localizedMessage ?: "ошибка"}"
+            val model = models[index]
+            fun createRecognizer() {
+                ready.add(DigitalInkRecognition.getClient(
+                    DigitalInkRecognizerOptions.builder(model).build()
+                ))
+                loadModel(index + 1)
             }
+            manager.isModelDownloaded(model)
+                .addOnSuccessListener { downloaded ->
+                    if (downloaded) {
+                        createRecognizer()
+                    } else {
+                        handStatus = "Загружаю модель Hand AI ${index + 1}/${models.size}..."
+                        manager.download(model, DownloadConditions.Builder().build())
+                            .addOnSuccessListener { createRecognizer() }
+                            .addOnFailureListener { loadModel(index + 1) }
+                    }
+                }
+                .addOnFailureListener { loadModel(index + 1) }
+        }
+        loadModel(0)
     }
 
     fun recognizeHandwriting() {
-        val activeRecognizer = recognizer
-        if (activeRecognizer == null) {
+        val activeRecognizers = recognizers
+        if (activeRecognizers.isEmpty()) {
             handStatus = "Сначала нажми «Подготовить Hand AI» и загрузи модель."
             return
         }
@@ -143,25 +154,58 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
         val context = RecognitionContext.builder()
             .setWritingArea(WritingArea(canvasWidth.coerceAtLeast(1f), canvasHeight.coerceAtLeast(1f)))
             .build()
-        activeRecognizer.recognize(inkBuilder.build(), context)
-            .addOnSuccessListener { recognition ->
-                val candidates = recognition.candidates.map { it.text }.filter { it.isNotBlank() }.distinct().take(5)
-                recognitionAlternatives = candidates
-                val candidate = candidates.firstOrNull().orEmpty()
-                if (candidate.isBlank()) {
-                    handStatus = "Не удалось распознать запись. Попробуй написать крупнее."
+        val ink = inkBuilder.build()
+        val candidatesFromModels = mutableListOf<String>()
+        var completedModels = 0
+        var failedModels = 0
+
+        fun finishRecognition() {
+            if (completedModels != activeRecognizers.size) return
+            fun score(candidate: String): Int {
+                val digits = candidate.count { it.isDigit() }
+                val operators = candidate.count { it in "+-*/=^()√" }
+                val cyrillic = candidate.count { it in 'а'..'я' || it == 'ё' || it == 'А'..'Я' }
+                val rootBonus = if ('√' in candidate) 8 else 0
+                return digits * 3 + operators * 2 + rootBonus - cyrillic * 2
+            }
+            val candidates = candidatesFromModels.distinct()
+                .sortedByDescending { score(it) }
+                .take(8)
+            recognitionAlternatives = candidates
+            val candidate = candidates.firstOrNull().orEmpty()
+            if (candidate.isBlank()) {
+                handStatus = "Не удалось распознать запись. Попробуй написать крупнее и раздельнее."
+            } else {
+                typed = candidate
+                handStatus = if (candidates.size > 1) {
+                    "Проверил двумя моделями. Выбери правильный вариант ниже и нажми «Решить»."
+                } else if (failedModels > 0) {
+                    "Распознано одной моделью. Проверь текст перед решением."
                 } else {
-                    typed = candidate
-                    handStatus = if (candidates.size > 1) "Есть варианты ниже — выбери правильный и нажми «Решить»." else "Распознано. Проверь текст и нажми «Решить»."
+                    "Распознано. Проверь текст и нажми «Решить»."
                 }
             }
-            .addOnFailureListener { error ->
-                handStatus = "Ошибка распознавания: ${error.localizedMessage ?: "попробуй ещё раз"}"
-            }
+        }
+
+        activeRecognizers.forEach { activeRecognizer ->
+            activeRecognizer.recognize(ink, context)
+                .addOnSuccessListener { recognition ->
+                    candidatesFromModels.addAll(
+                        recognition.candidates.map { it.text }.filter { it.isNotBlank() }
+                    )
+                    completedModels++
+                    finishRecognition()
+                }
+                .addOnFailureListener {
+                    failedModels++
+                    completedModels++
+                    finishRecognition()
+                }
+        }
     }
 
     DisposableEffect(Unit) {
-        onDispose { recognizer?.close() }
+        onDispose { recognizers.forEach { it.close() } }
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
