@@ -40,8 +40,7 @@ object MathTextParser {
 
     fun normalize(source: String): String {
         var s = source.lowercase()
-            .replace('ё', 'е').replace('х', 'x').replace('Х', 'x')
-            .replace('²', '²').replace('³', '³')
+            .replace('ё', 'е')
             .replace('−', '-').replace('–', '-').replace('—', '-')
             .replace('×', '*').replace('·', '*').replace('÷', '/')
             .replace(Regex("[!?;:]+$"), "")
