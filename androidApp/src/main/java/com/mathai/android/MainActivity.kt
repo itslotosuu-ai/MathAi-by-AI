@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.mathai.core.ExpressionEngine
@@ -58,9 +60,29 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
     var result by remember { mutableStateOf("Нарисуй пример или введи уравнение. Распознавание рукописи ещё подключается.") }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Поле для записи", color = Ink)
-        Canvas(Modifier.fillMaxWidth().weight(1f).background(Panel, RoundedCornerShape(18.dp)).pointerInput(Unit) {
-            detectDragGestures(onDragStart = { current = listOf(it) }, onDrag = { change, _ -> current = current + change.position }, onDragEnd = { if (current.isNotEmpty()) strokes.add(current); current = emptyList() })
-        }) {
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Panel)
+                .clipToBounds()
+                .pointerInput(Unit) {
+                    fun keepInside(point: Offset) = Offset(
+                        x = point.x.coerceIn(0f, size.width.toFloat()),
+                        y = point.y.coerceIn(0f, size.height.toFloat())
+                    )
+                    detectDragGestures(
+                        onDragStart = { current = listOf(keepInside(it)) },
+                        onDrag = { change, _ -> current = current + keepInside(change.position) },
+                        onDragEnd = {
+                            if (current.isNotEmpty()) strokes.add(current)
+                            current = emptyList()
+                        },
+                        onDragCancel = { current = emptyList() }
+                    )
+                }
+        ) {
             (strokes.toList() + listOf(current)).forEach { points ->
                 if (points.size > 1) { val path = Path().apply { moveTo(points.first().x, points.first().y); points.drop(1).forEach { lineTo(it.x, it.y) } }; drawPath(path, Ink, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 7f)) }
             }
