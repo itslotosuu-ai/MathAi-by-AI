@@ -63,6 +63,9 @@ object MathTextParser {
         s = s.replace(Regex("([0-9]+|x)²"), "$1^2")
             .replace(Regex("([0-9]+|x)³"), "$1^3")
 
+        // Convert a standalone Cyrillic handwritten x without corrupting Russian words.
+        s = s.replace(Regex("(?<![\\p{L}])[хХ](?![\\p{L}])"), "x")
+
         // Common spoken names for the variable must be normalized before powers.
         s = s.replace(Regex("\\b(икс|икса|иксу|иксом)\\b"), "x")
 
