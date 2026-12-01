@@ -26,7 +26,7 @@ import com.mathai.core.EquationSolver
 import com.mathai.core.MathTextParser
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.common.model.RemoteModelManager
-import com.google.mlkit.vision.digitalink.Ink
+import com.google.mlkit.vision.digitalink.Ink as MlInk
 import com.google.mlkit.vision.digitalink.DigitalInkRecognition
 import com.google.mlkit.vision.digitalink.DigitalInkRecognitionModel
 import com.google.mlkit.vision.digitalink.DigitalInkRecognitionModelIdentifier
@@ -116,14 +116,14 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
             return
         }
         handStatus = "Распознаю..."
-        val inkBuilder = Ink.builder()
+        val inkBuilder = MlInk.builder()
         val allStrokes = strokes.toList() + listOf(current).filter { it.isNotEmpty() }
         allStrokes.forEachIndexed { strokeIndex, points ->
             if (points.isNotEmpty()) {
-                val strokeBuilder = Ink.Stroke.builder()
+                val strokeBuilder = MlInk.Stroke.builder()
                 points.forEachIndexed { pointIndex, point ->
                     strokeBuilder.addPoint(
-                        Ink.Point.create(
+                        MlInk.Point.create(
                             point.x,
                             point.y,
                             strokeIndex * 100000L + pointIndex * 10L
