@@ -14,6 +14,11 @@ class MathTextParserTest {
         assertEquals("log(2;32)", MathTextParser.normalize("логарифм по основанию 2 от 32"))
     }
 
+    @Test fun percentagePhrasesAreNormalized() {
+        assertEquals("200*15/100", MathTextParser.normalize("15 процентов от 200"))
+        assertEquals("50*20/100", MathTextParser.normalize("20% от 50"))
+    }
+
     @Test fun spokenTrigAndLogarithmsAreNormalized() {
         assertEquals("sin(30)", MathTextParser.normalize("синус тридцать градусов"))
         assertEquals("log10(100)", MathTextParser.normalize("десятичный логарифм числа 100"))
