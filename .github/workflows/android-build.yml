@@ -27,6 +27,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Test math engine
+        run: gradle :math-core:test --stacktrace
       - name: Build phone and watch apps
         run: gradle :androidApp:assembleDebug :wearApp:assembleDebug --stacktrace
       - name: Upload APKs
