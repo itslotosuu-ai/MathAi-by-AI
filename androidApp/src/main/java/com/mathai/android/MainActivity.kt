@@ -164,7 +164,7 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
             fun score(candidate: String): Int {
                 val digits = candidate.count { it.isDigit() }
                 val operators = candidate.count { it in "+-*/=^()√" }
-                val cyrillic = candidate.count { it in 'а'..'я' || it == 'ё' || it == 'А'..'Я' }
+                val cyrillic = candidate.count { it in 'а'..'я' || it == 'ё' || it in 'А'..'Я' }
                 val rootBonus = if ('√' in candidate) 8 else 0
                 return digits * 3 + operators * 2 + rootBonus - cyrillic * 2
             }
@@ -204,7 +204,7 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(recognizers) {
         onDispose { recognizers.forEach { it.close() } }
     }
 
