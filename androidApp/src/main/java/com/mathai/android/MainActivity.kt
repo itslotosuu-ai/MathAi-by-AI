@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.mathai.core.ExpressionEngine
 import com.mathai.core.FormulaLibrary
+import com.mathai.core.EquationSolver
 
 private val Ink = Color(0xFF75E6A5)
 private val Bg = Color(0xFF101411)
@@ -54,7 +55,7 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
     val strokes = remember { mutableStateListOf<List<Offset>>() }
     var current by remember { mutableStateOf(listOf<Offset>()) }
     var typed by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf("Нарисуй пример в поле. Распознавание рукописи — следующий этап.") }
+    var result by remember { mutableStateOf("Нарисуй пример или введи уравнение. Распознавание рукописи ещё подключается.") }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Поле для записи", color = Ink)
         Canvas(Modifier.fillMaxWidth().weight(1f).background(Panel, RoundedCornerShape(18.dp)).pointerInput(Unit) {
@@ -67,9 +68,9 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
         OutlinedTextField(value = typed, onValueChange = { typed = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Пока можно ввести выражение вручную") }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { strokes.clear(); current = emptyList(); typed = ""; result = "Поле очищено." }) { Text("Очистить") }
-            Button(onClick = { result = runCatching { ExpressionEngine.evaluate(typed).toString() }.fold({ "Результат: $it" }, { "Проверь выражение: ${it.message}" }) }) { Text("Вычислить") }
+            Button(onClick = { result = runCatching { if (typed.contains("=")) EquationSolver.solve(typed) else "Результат: " + ExpressionEngine.evaluate(typed) }.getOrElse { "Не удалось решить: ${it.message}" } }) { Text("Решить") }
         }
-        Text(result, color = Color.White)
+        Text(result, color = Color.White, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
