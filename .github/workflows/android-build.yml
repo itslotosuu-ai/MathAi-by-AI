@@ -15,11 +15,21 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
       - name: Install Android SDK
         run: yes | sdkmanager --licenses && sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
       - name: Build phone and watch apps
-        run: gradle :androidApp:assembleDebug :wearApp:assembleDebug
+        run: gradle :androidApp:assembleDebug :wearApp:assembleDebug --stacktrace
+      - name: Upload APKs
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MathAI-debug-apks
+          path: |
+            androidApp/build/outputs/apk/debug/*.apk
+            wearApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
