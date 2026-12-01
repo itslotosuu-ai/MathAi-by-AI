@@ -264,6 +264,20 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
             label = { Text("Распознанный текст (можно исправить)") },
             singleLine = true
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            listOf("√", "π", "x", "²", "³", "+", "−").forEach { symbol ->
+                TextButton(onClick = { typed += symbol }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) {
+                    Text(symbol, color = Ink)
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            listOf("×", "÷", "=", "(", ")", "^").forEach { symbol ->
+                TextButton(onClick = { typed += symbol }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)) {
+                    Text(symbol, color = Ink)
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 strokes.clear()
