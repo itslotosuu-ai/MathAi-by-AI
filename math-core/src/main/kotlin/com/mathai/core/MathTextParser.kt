@@ -44,7 +44,6 @@ object MathTextParser {
             s = s.replace(Regex("\\b" + Regex.escape(word) + "\\b"), value)
         }
         s = s.replace(Regex("\\bикс\\b"), "x")
-        s = s.replace(Regex("(\\d)(x)\\b"), "$1*$2")
         return s.replace(',', '.').replace(Regex("\\s+"), "")
     }
 }
