@@ -1,0 +1,90 @@
+package com.mathai.android
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import com.mathai.core.ExpressionEngine
+import com.mathai.core.FormulaLibrary
+
+private val Ink = Color(0xFF75E6A5)
+private val Bg = Color(0xFF101411)
+private val Panel = Color(0xFF1A241E)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { MathAIApp() } }
+}
+
+@Composable
+private fun MathAIApp() {
+    var page by remember { mutableStateOf(0) }
+    MaterialTheme(colorScheme = darkColorScheme(primary = Ink, background = Bg, surface = Panel)) {
+        Scaffold(containerColor = Bg, bottomBar = {
+            NavigationBar(containerColor = Panel) {
+                NavigationBarItem(selected = page == 0, onClick = { page = 0 }, icon = { Text("✎") }, label = { Text("HANDWRITE") })
+                NavigationBarItem(selected = page == 1, onClick = { page = 1 }, icon = { Text("∑") }, label = { Text("FORMULAS") })
+            }
+        }) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).padding(18.dp)) {
+                Text("MathAI", style = MaterialTheme.typography.headlineLarge, color = Ink)
+                Text(if (page == 0) "Математика начинается с записи" else "Справочник формул", color = Color.LightGray)
+                Spacer(Modifier.height(16.dp))
+                if (page == 0) HandwriteScreen(Modifier.weight(1f)) else FormulaScreen(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HandwriteScreen(modifier: Modifier = Modifier) {
+    val strokes = remember { mutableStateListOf<List<Offset>>() }
+    var current by remember { mutableStateOf(listOf<Offset>()) }
+    var typed by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf("Нарисуй пример в поле. Распознавание рукописи — следующий этап.") }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Поле для записи", color = Ink)
+        Canvas(Modifier.fillMaxWidth().weight(1f).background(Panel, RoundedCornerShape(18.dp)).pointerInput(Unit) {
+            detectDragGestures(onDragStart = { current = listOf(it) }, onDrag = { change, _ -> current = current + change.position }, onDragEnd = { if (current.isNotEmpty()) strokes.add(current); current = emptyList() })
+        }) {
+            (strokes.toList() + listOf(current)).forEach { points ->
+                if (points.size > 1) { val path = Path().apply { moveTo(points.first().x, points.first().y); points.drop(1).forEach { lineTo(it.x, it.y) } }; drawPath(path, Ink, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 7f)) }
+            }
+        }
+        OutlinedTextField(value = typed, onValueChange = { typed = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Пока можно ввести выражение вручную") }, singleLine = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { strokes.clear(); current = emptyList(); typed = ""; result = "Поле очищено." }) { Text("Очистить") }
+            Button(onClick = { result = runCatching { ExpressionEngine.evaluate(typed).toString() }.fold({ "Результат: $it" }, { "Проверь выражение: ${it.message}" }) }) { Text("Вычислить") }
+        }
+        Text(result, color = Color.White)
+    }
+}
+
+@Composable
+private fun FormulaScreen(modifier: Modifier = Modifier) {
+    var query by remember { mutableStateOf("") }
+    var ascending by remember { mutableStateOf(true) }
+    val formulas = remember(query, ascending) { FormulaLibrary.all.filter { it.name.contains(query, true) || it.category.contains(query, true) }.let { if (ascending) it.sortedBy { f -> f.name.lowercase() } else it.sortedByDescending { f -> f.name.lowercase() } } }
+    Column(modifier) {
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Поиск формулы") }, singleLine = true)
+        TextButton(onClick = { ascending = !ascending }) { Text(if (ascending) "Сортировка: А–Я" else "Сортировка: Я–А") }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(formulas) { f -> Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) { Text(f.name, color = Ink, style = MaterialTheme.typography.titleMedium); Text(f.category, color = Color.Gray); Text(f.expression, color = Color.White); Text(f.note, color = Color.LightGray) }
+            } }
+        }
+    }
+}
