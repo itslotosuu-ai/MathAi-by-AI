@@ -29,6 +29,7 @@ class ExpressionEngineTest {
         close(0.5, "sin(30)")
         close(1.0, "cos(0)")
         close(2.0, "abs(-2)")
+        close(0.5, "50%")
         close(kotlin.math.PI, "pi")
     }
 
