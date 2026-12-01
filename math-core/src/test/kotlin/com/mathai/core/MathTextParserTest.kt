@@ -14,6 +14,12 @@ class MathTextParserTest {
         assertEquals("log(2;32)", MathTextParser.normalize("логарифм по основанию 2 от 32"))
     }
 
+    @Test fun spokenTrigAndLogarithmsAreNormalized() {
+        assertEquals("sin(30)", MathTextParser.normalize("синус тридцать градусов"))
+        assertEquals("log10(100)", MathTextParser.normalize("десятичный логарифм числа 100"))
+        assertEquals("abs(-5)", MathTextParser.normalize("модуль от -5"))
+    }
+
     @Test fun linearEquationHasStepByStepAnswer() {
         val answer = EquationSolver.solve(MathTextParser.normalize("реши уравнение 2x + 5 = 15"))
         assertTrue(answer.contains("x = 5"), answer)
