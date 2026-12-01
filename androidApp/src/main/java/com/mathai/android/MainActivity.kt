@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.mathai.core.ExpressionEngine
 import com.mathai.core.FormulaLibrary
 import com.mathai.core.EquationSolver
+import com.mathai.core.MathTextParser
 
 private val Ink = Color(0xFF75E6A5)
 private val Bg = Color(0xFF101411)
@@ -90,7 +91,15 @@ private fun HandwriteScreen(modifier: Modifier = Modifier) {
         OutlinedTextField(value = typed, onValueChange = { typed = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Пока можно ввести выражение вручную") }, singleLine = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { strokes.clear(); current = emptyList(); typed = ""; result = "Поле очищено." }) { Text("Очистить") }
-            Button(onClick = { result = runCatching { if (typed.contains("=")) EquationSolver.solve(typed) else "Результат: " + ExpressionEngine.evaluate(typed) }.getOrElse { "Не удалось решить: ${it.message}" } }) { Text("Решить") }
+            Button(onClick = {
+                result = runCatching {
+                    val parsed = MathTextParser.normalize(typed)
+                    require(parsed.isNotBlank()) { "Введи пример или задачу словами." }
+                    val answer = if (parsed.contains("=")) EquationSolver.solve(parsed)
+                        else "Результат: " + ExpressionEngine.evaluate(parsed)
+                    "Распознано: " + parsed + "\\n\\n" + answer
+                }.getOrElse { "Не удалось решить: " + it.message }
+            }) { Text("Решить") }
         }
         Text(result, color = Color.White, style = MaterialTheme.typography.bodyMedium)
     }
